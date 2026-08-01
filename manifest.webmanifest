@@ -1,0 +1,19 @@
+{
+  "name": "颜汝 AI 员工团队",
+  "short_name": "AI 员工",
+  "description": "由选题、内容、视觉、发布、数据和线索六类 AI 员工组成的跨行业获客工作台。",
+  "start_url": "/operation/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f5f7",
+  "theme_color": "#f5f5f7",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
