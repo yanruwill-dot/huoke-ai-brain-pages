@@ -236,9 +236,9 @@ button { color: inherit; }
 .content-layout { grid-template-columns: minmax(300px, .9fr) minmax(0, 1.1fr); }
 .generation-form { padding: 17px; display: grid; gap: 13px; }.generation-form label { display: grid; gap: 6px; }.generation-form label span { color: #596477; font-size: 8px; font-weight: 600; }
 .generation-form textarea, .generation-form select { width: 100%; border: 1px solid #dfe4ec; border-radius: 8px; outline: 0; background: #fbfcfe; color: #2f394b; font-size: 9px; }
-.generation-form textarea { min-height: 112px; padding: 11px; resize: vertical; line-height: 1.7; }.generation-form select { height: 38px; padding: 0 9px; }
+.generation-form textarea { min-height: 112px; padding: 11px; resize: vertical; line-height: 1.7; }.generation-form select { height: 44px; padding: 0 9px; }
 .generation-form textarea:focus, .generation-form select:focus { border-color: #6484eb; box-shadow: 0 0 0 3px #edf2ff; }
-.generation-form .primary-button { min-height: 39px; justify-self: start; }
+.generation-form .primary-button { min-height: 44px; justify-self: start; }
 .job-result { margin: 17px; min-height: 165px; padding: 16px; border: 1px solid #dde4f0; border-radius: 10px; background: #f8faff; color: #4b586c; font-size: 9px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 .job-result.empty { display: grid; place-items: center; color: #99a3b2; text-align: center; }.job-result.error { border-color: #ffd0d4; background: #fff7f8; color: #b63d49; }.job-result.success { border-color: #c7ecd6; background: #f5fcf8; color: #237747; }
 .account-grid { padding: 16px; display: grid; gap: 8px; }.account-card { min-height: 58px; padding: 10px; display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; border: 1px solid #e7ebf1; border-radius: 9px; }
