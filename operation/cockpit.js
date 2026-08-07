@@ -1,4 +1,4 @@
-const state = { payload: null, overview: null, activePanel: 'brief' };
+const state = { payload: null, overview: null, activePanel: 'brief', targetConnected: false, feedback: {} };
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -20,6 +20,41 @@ function metricWorks() {
   return Array.isArray(state.payload?.metricWorks) ? state.payload.metricWorks : (state.payload?.works || []).filter((work) => work.metricStatus === '已回传');
 }
 
+function workKey(work) {
+  return `${work.platform || 'unknown'}:${work.id || titleOf(work)}`;
+}
+
+function articleWorks() {
+  return metricWorks().filter((work) => work.contentType === 'article' || /公众号|文章|头条/.test(work.platform || ''));
+}
+
+function hasMetrics(work) {
+  return work.metricStatus === '已回传' && [work.views, work.interactions, work.likes, work.comments].some((value) => value !== null && value !== undefined);
+}
+
+function effectScore(work) {
+  return (work.views || 0) + (work.interactions || 0) * 8 + (work.likes || 0) * 3 + (work.comments || 0) * 5;
+}
+
+function articleGroups() {
+  const rows = articleWorks().filter(hasMetrics);
+  const sorted = [...rows].sort((a, b) => effectScore(b) - effectScore(a));
+  const good = sorted.slice(0, 3);
+  const weak = [...rows].sort((a, b) => effectScore(a) - effectScore(b)).slice(0, 3);
+  return { rows, good, weak };
+}
+
+function readLocalFeedback() {
+  try { return JSON.parse(localStorage.getItem('yanru-article-feedback') || '{}'); } catch { return {}; }
+}
+
+function hydrateFeedback() {
+  const local = readLocalFeedback();
+  const remote = state.overview?.articleSystem?.feedback || [];
+  state.feedback = { ...local };
+  remote.forEach((item) => { state.feedback[item.work_key] = { rating: item.rating, note: item.note || '', updatedAt: item.updated_at }; });
+}
+
 function setConnection(mode, title, detail) {
   const dot = $('#connectionDot');
   dot.className = `live-dot ${mode}`;
@@ -37,8 +72,8 @@ function setDataNote() {
   const ageHours = generated ? (Date.now() - generated.getTime()) / 3600000 : Infinity;
   const stale = ageHours > 36;
   note.classList.toggle('stale', stale);
-  note.querySelector('b').textContent = stale ? '快照较旧' : '已接通';
-  note.querySelector('small').textContent = `回传时间 ${generated ? generated.toLocaleString('zh-CN', { hour12: false }) : '未提供'} · 员工电脑 / 日报 / CRM / 财务尚未接入`;
+  note.querySelector('b').textContent = state.targetConnected ? (stale ? '快照较旧' : '已接通') : '文章系统未接入';
+  note.querySelector('small').textContent = `回传时间 ${generated ? generated.toLocaleString('zh-CN', { hour12: false }) : '未提供'} · ${state.targetConnected ? '文章草稿、发布回执、平台效果已接通' : '当前只读取平台效果快照，文章系统需要登录后接通'}`;
   $('#sourceLine').textContent = `${payload.source || '数据中心快照'} · ${payload.coverage?.connectedPlatforms || '—'}/${payload.coverage?.totalPlatforms || '—'} 个平台已接通`;
   $('#todayStamp').textContent = generated ? `LAST SYNC ${generated.toLocaleDateString('zh-CN')}` : 'LAST SYNC —';
 }
@@ -152,6 +187,40 @@ function renderStrategicProgress() {
   $('#strategicProgress').innerHTML = missions.map(([num, kicker, title, status, next, progress, tone]) => `<article class="mission-card mission-${tone}"><div class="mission-top"><span>${num} · ${kicker}</span><b>${status}</b></div><h3>${escapeHtml(title)}</h3><p>${escapeHtml(next)}</p><div class="mission-track" aria-label="${escapeHtml(progress)}"><i></i><i></i><i></i><i></i></div><div class="mission-bottom"><small>${escapeHtml(progress)}</small><em>当前推进节点</em></div></article>`).join('');
 }
 
+function renderArticleCard(work, label, tone) {
+  const key = workKey(work);
+  const feedback = state.feedback[key] || {};
+  const ratingLabel = feedback.rating === 'up' ? '已点赞' : feedback.rating === 'down' ? '已差评' : '待评价';
+  return `<article class="article-card article-${tone}" data-work-key="${escapeHtml(key)}"><div class="article-card-top"><span>${escapeHtml(label)} · ${escapeHtml(platformLabel(work.platform))}</span><b>${escapeHtml(ratingLabel)}</b></div><h3>${escapeHtml(titleOf(work))}</h3><div class="article-metrics"><span>阅读 / 播放 <b>${fmt(work.views)}</b></span><span>互动 <b>${fmt(work.interactions)}</b></span><span>互动率 <b>${pct(work.interactionRate)}</b></span></div><p>${escapeHtml(work.analysis?.judgement || work.analysis?.action || '已有回传数据，等待你的判断。')}</p><div class="article-feedback"><button class="feedback-thumb ${feedback.rating === 'up' ? 'selected' : ''}" type="button" data-feedback-rating="up" aria-label="点赞这篇文章">👍</button><button class="feedback-thumb ${feedback.rating === 'down' ? 'selected' : ''}" type="button" data-feedback-rating="down" aria-label="差评这篇文章">👎</button><input maxlength="240" value="${escapeHtml(feedback.note || '')}" placeholder="写一句评价（可选）" aria-label="文章评价"><button class="feedback-save" type="button" data-feedback-save>保存</button></div></article>`;
+}
+
+function renderArticlePerformance() {
+  const { rows, good, weak } = articleGroups();
+  const system = state.overview?.articleSystem;
+  const status = $('#articleSystemStatus');
+  status.textContent = state.targetConnected ? `已接通 · ${fmt(system?.drafts?.length || 0)} 篇系统文章` : '目标系统未接入 · 当前为平台快照';
+  if (!rows.length) {
+    $('#articlePerformance').innerHTML = '<div class="article-empty"><strong>暂时没有可判定的文章效果样本</strong><small>缺少有效回传时，不把空值当成 0，也不强行给文章下好坏结论。</small></div>';
+    return;
+  }
+  $('#articlePerformance').innerHTML = `<div class="article-column"><div class="article-column-head"><span class="good-dot"></span><b>效果好</b><small>优先沿用结构，再做连续验证</small></div>${good.map((work) => renderArticleCard(work, 'GOOD SIGNAL', 'good')).join('')}</div><div class="article-column"><div class="article-column-head"><span class="weak-dot"></span><b>效果弱 / 先复盘</b><small>先判断是内容问题还是数据缺口</small></div>${weak.map((work) => renderArticleCard(work, 'REVIEW', 'weak')).join('')}</div>`;
+}
+
+function renderDailyActions() {
+  const { good, weak } = articleGroups();
+  const summary = state.payload?.summary || {};
+  const feedbackValues = Object.values(state.feedback);
+  const up = feedbackValues.filter((item) => item.rating === 'up').length;
+  const down = feedbackValues.filter((item) => item.rating === 'down').length;
+  const learning = state.overview?.articleSystem?.learning;
+  const actions = [
+    weak.length ? ['01', `复盘 ${fmt(weak.length)} 篇效果弱文章`, '先看开头、主题和证据断点，不急着批量复制。', '今天'] : ['01', '给关键文章做一次好 / 不好评价', '你的评价越明确，下一轮建议越能贴近你的判断。', '今天'],
+    good.length ? ['02', `沿用 ${fmt(good.length)} 篇高信号文章的结构`, '只复用主题、开头和表达节奏，不把单篇结果当成保证。', '下一轮'] : ['02', '保持对照实验', '先积累能比较的文章样本，再决定扩大或收敛。', '下一轮'],
+    summary.waitingMetrics ? ['03', `补齐 ${fmt(summary.waitingMetrics)} 条效果回传`, '没有完整指标的文章先不判好坏，避免把数据缺口当结论。', '数据中心'] : ['03', `按你的评价继续迭代`, learning?.instruction || (down > up ? '减少相似表达，先做复盘。' : '放大被认可的结构，继续小步验证。'), `👍 ${fmt(up)} · 👎 ${fmt(down)}`],
+  ];
+  $('#dailyActions').innerHTML = actions.map(([num, title, desc, tag]) => `<article class="daily-action"><span>${num}</span><div><strong>${escapeHtml(title)}</strong><small>${escapeHtml(desc)}</small></div><b>${escapeHtml(tag)}</b></article>`).join('');
+}
+
 function renderExecution() {
   const { summary = {}, platforms = [] } = state.payload || {};
   const rate = summary.works ? (summary.published || 0) / summary.works : 0;
@@ -173,7 +242,7 @@ function renderExecution() {
   $('#opsGrid').innerHTML = operationCards.map(([label, value, desc]) => `<article class="ops-card"><div><strong>${escapeHtml(label)}</strong><small>${value === '未接入' || value === '待配置' ? '边界' : '已接入'}</small></div><b>${escapeHtml(value)}</b><p>${escapeHtml(desc)}</p></article>`).join('');
 }
 
-function renderAll() { setDataNote(); renderBrief(); renderStrategicProgress(); renderHologram(); renderDecision(); renderExecution(); }
+function renderAll() { setDataNote(); renderBrief(); renderStrategicProgress(); renderArticlePerformance(); renderDailyActions(); renderHologram(); renderDecision(); renderExecution(); }
 
 async function fetchJson(url) {
   const response = await fetch(`${url}${url.includes('?') ? '&' : '?'}_=${Date.now()}`, { cache: 'no-store' });
@@ -194,8 +263,13 @@ async function refreshData(showMessage = false) {
     if (payloadResult.status !== 'fulfilled' || !payloadResult.value?.ok) throw new Error('数据中心快照读取失败');
     state.payload = payloadResult.value;
     state.overview = overviewResult.status === 'fulfilled' ? overviewResult.value : null;
-    const apiState = state.overview?.ok ? ' · 运营 API 已确认' : ' · 当前使用数据中心快照';
-    setConnection('online', '数据中心已接通', `${state.payload.coverage?.connectedPlatforms || 0} 个平台${apiState}`);
+    state.targetConnected = Boolean(state.overview?.ok && state.overview?.articleSystem?.connected);
+    hydrateFeedback();
+    if (state.targetConnected) {
+      setConnection('online', '目标系统已接通', `文章系统 + ${state.payload.coverage?.connectedPlatforms || 0} 个平台 · 真实回传已确认`);
+    } else {
+      setConnection('', '文章系统未接入', `当前只读取 ${state.payload.coverage?.connectedPlatforms || 0} 个平台的效果快照`);
+    }
     renderAll();
     if (showMessage) showToast(`已刷新 ${fmt(state.payload.summary?.works)} 条真实记录`);
   } catch (error) {
@@ -213,6 +287,40 @@ function switchPanel(panel) {
 }
 
 $$('.cockpit-nav button').forEach((button) => button.addEventListener('click', () => switchPanel(button.dataset.panel)));
+async function saveArticleFeedback(workKeyValue, rating, note) {
+  const record = { rating, note, updatedAt: Date.now() };
+  state.feedback[workKeyValue] = record;
+  localStorage.setItem('yanru-article-feedback', JSON.stringify(state.feedback));
+  if (state.targetConnected) {
+    try {
+      const response = await fetch('/api/operation/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ workKey: workKeyValue, rating, note }) });
+      if (!response.ok) throw new Error(`${response.status}`);
+      const payload = await response.json();
+      if (payload.feedback) state.feedback[workKeyValue] = { rating: payload.feedback.rating, note: payload.feedback.note || '', updatedAt: payload.feedback.updated_at };
+    } catch {
+      showToast('本地已记录，暂未写回目标系统');
+    }
+  }
+  renderArticlePerformance();
+  renderDailyActions();
+  showToast(rating === 'up' ? '已记录点赞，下一轮会优先参考这类文章' : '已记录差评，下一轮会降低相似建议');
+}
+
+$('#articlePerformance').addEventListener('click', (event) => {
+  const card = event.target.closest('[data-work-key]');
+  if (!card) return;
+  const workKeyValue = card.dataset.workKey;
+  const input = card.querySelector('input');
+  const note = input?.value?.trim() || '';
+  const ratingButton = event.target.closest('[data-feedback-rating]');
+  const saveButton = event.target.closest('[data-feedback-save]');
+  if (ratingButton) saveArticleFeedback(workKeyValue, ratingButton.dataset.feedbackRating, note);
+  if (saveButton) {
+    const existing = state.feedback[workKeyValue];
+    if (existing?.rating) saveArticleFeedback(workKeyValue, existing.rating, note);
+    else showToast('先点 👍 或 👎，再保存评价');
+  }
+});
 $('#decisionList').addEventListener('click', (event) => {
   const button = event.target.closest('[data-decision-choice]');
   if (!button) return;

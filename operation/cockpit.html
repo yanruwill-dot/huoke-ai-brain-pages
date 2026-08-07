@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#07121f" />
-    <title>报警判令｜颜汝 CEO 驾驶舱</title>
+    <title>颜汝的决策台｜真实经营指挥系统</title>
     <link rel="icon" href="./assets/yanru-system-director.jpg" />
     <link rel="stylesheet" href="./cockpit.css?v=20260807-3" />
   </head>
@@ -13,7 +13,7 @@
       <header class="cockpit-header">
         <a class="cockpit-brand" href="./index.html" aria-label="返回内容经营数据中台">
           <span class="brand-orbit"><i></i><b>颜</b></span>
-            <span><strong>颜汝 · 报警判令</strong><small>CEO COMMAND DECK / BLACKOUT MODE</small></span>
+            <span><strong>颜汝的决策台</strong><small>YANRU DECISION DESK / BLACKOUT MODE</small></span>
         </a>
         <div class="header-state">
           <span class="live-dot" id="connectionDot"></span>
@@ -25,13 +25,13 @@
       <main class="cockpit-main">
         <section class="hero-strip">
           <div>
-            <p class="eyebrow">CEO COMMAND DECK <span id="todayStamp">—</span></p>
+            <p class="eyebrow">YANRU DECISION DESK <span id="todayStamp">—</span></p>
             <h1 id="pageTitle">报 · 今日战报</h1>
             <p id="pageSubtitle">昨夜黑灯扫描结束，今天只看公司发生了什么、哪里赢了、哪里掉链子。</p>
           </div>
           <div class="source-proof">
             <span class="source-ring"><i></i></span>
-            <div><b>四步报警判令</b><small id="sourceLine">夜间扫描 → 战报 → 风险 → 判令 → 军令</small></div>
+            <div><b>颜汝的决策台</b><small id="sourceLine">目标系统 → 战报 → 风险 → 判令 → 军令</small></div>
           </div>
         </section>
 
@@ -42,7 +42,7 @@
           <button data-panel="execution" type="button"><span>令</span><b>令 · 军令执行</b><small>任务是否落地</small></button>
         </nav>
 
-        <div class="data-note" id="dataNote"><span>黑灯状态</span><b>正在读取</b><small>员工电脑、日报、CRM、财务尚未接入，不显示猜测值</small></div>
+        <div class="data-note" id="dataNote"><span>目标系统</span><b>正在读取</b><small>文章系统、平台效果与发布回执分开核对，不显示猜测值</small></div>
 
         <section class="cockpit-panel active" data-panel-view="brief">
           <div class="brief-command-grid">
@@ -72,6 +72,14 @@
             <article class="panel-card span-12 strategic-panel">
               <div class="card-head"><div><span class="card-kicker violet">MISSION BOARD / TOP 03</span><h2>最重要的事情推进进度</h2></div><small class="muted-label">战略项目真实进度待接入</small></div>
               <div class="strategic-grid" id="strategicProgress"></div>
+            </article>
+            <article class="panel-card span-8 article-performance-panel">
+              <div class="card-head"><div><span class="card-kicker cyan">ARTICLE SIGNAL / REAL SYSTEM</span><h2>文章效果：只看关键的好与不好</h2></div><small class="muted-label" id="articleSystemStatus">目标系统待接入</small></div>
+              <div class="article-performance" id="articlePerformance"></div>
+            </article>
+            <article class="panel-card span-4 daily-actions-panel">
+              <div class="card-head"><div><span class="card-kicker amber">TODAY / NEXT MOVE</span><h2>今天到底该怎么做</h2></div></div>
+              <div class="daily-actions" id="dailyActions"></div>
             </article>
           </div>
         </section>
