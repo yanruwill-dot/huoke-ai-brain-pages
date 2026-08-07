@@ -3,23 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f5f5f7" />
+    <meta name="theme-color" content="#193d34" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="manifest" href="../manifest.webmanifest" />
-    <title>颜汝 AI 员工团队</title>
-    <link rel="stylesheet" href="./styles.css?v=20260730-3" />
+    <title>颜汝内容经营数据中台｜内容智能分析系统</title>
+    <link rel="stylesheet" href="./styles.css?v=20260803-advanced" />
   </head>
-  <body class="media-mode">
+  <body class="media-mode acquisition-premium">
     <div class="app-shell">
       <aside class="sidebar" id="sidebar">
         <div class="brand">
           <span class="brand-mark">颜</span>
-          <div><strong>颜汝 AI 员工团队</strong><small>YANRU AI WORKFORCE</small></div>
+          <div><strong>颜汝内容智能中台</strong><small>CONTENT INTELLIGENCE OS</small></div>
         </div>
 
         <nav class="side-nav" aria-label="主导航">
           <button class="active" data-view="media">
-            <span class="nav-icon">员</span><b>AI 员工</b><em>6</em>
+            <span class="nav-icon">数</span><b>内容数据中台</b><em>6</em>
           </button>
         </nav>
 
@@ -34,7 +34,9 @@
       <main class="main">
         <header class="topbar">
           <button class="menu-button" id="menuButton" aria-label="打开菜单">☰</button>
-          <div class="breadcrumb"><span>颜汝</span><i>/</i><b id="breadcrumbCurrent">AI 员工中心</b></div>
+          <div class="breadcrumb"><span>颜汝</span><i>/</i><b id="breadcrumbCurrent">内容经营数据中台</b></div>
+          <a class="hosted-site-link showcase-entry" href="./cockpit.html"><span>CEO 四舱</span></a>
+          <a class="hosted-site-link" href="./showcase.html"><span>系统全景</span></a>
           <a class="hosted-site-link" href="https://yanruwill-dot.github.io/huoke-ai-brain-pages/" target="_blank" rel="noopener noreferrer"><span>GitHub </span>线上版</a>
           <div class="top-actions">
             <button class="icon-button" aria-label="搜索">⌕</button>
@@ -189,27 +191,103 @@
           <section class="module-page view-panel media-control active" data-view-panel="media">
             <div class="media-command">
               <div class="media-command-copy">
-                <span>6 名 AI 员工 · 只做获客与流量</span>
-                <h2>把获客拆成岗位，交给一支 AI 团队。</h2>
-                <p>不是一个大脑包打天下，而是每个岗位各司其职、交接有据。</p>
+                <span>CONTENT INTELLIGENCE · LIVE</span>
+                <h2>内容经营数据中台</h2>
+                <p>先看哪条应该继续、哪条应该停止，再拆平台差异、爆款共性、低效原因和下一步实验。所有判断只使用真实回传数据。</p>
+                <ol class="acquisition-pipeline" aria-label="自动化获客流程">
+                  <li><span>01</span><div><strong>看结果</strong><small>同平台比较</small></div></li>
+                  <li><span>02</span><div><strong>找共性</strong><small>拆高低效结构</small></div></li>
+                  <li><span>03</span><div><strong>定动作</strong><small>继续、停止、改版</small></div></li>
+                  <li><span>04</span><div><strong>做回测</strong><small>用新数据复核</small></div></li>
+                </ol>
                 <div class="media-sync-line">
                   <i></i><b id="mediaSyncState">正在读取真实数据</b>
                   <span id="mediaSyncTime">—</span>
                 </div>
               </div>
               <div class="media-command-actions">
-                <button class="media-secondary-button" id="exportMediaButton">导出数据</button>
-                <button class="media-primary-button" id="refreshMediaButton">刷新数据</button>
+                <button class="media-secondary-button" id="exportMediaButton">导出获客数据</button>
+                <button class="media-primary-button" id="refreshMediaButton">刷新获客数据</button>
               </div>
             </div>
 
             <nav class="media-page-tabs" aria-label="内容数据视图">
-              <button class="active" data-media-tab="employees">AI 员工</button>
-              <button data-media-tab="decision">数据判断</button>
-              <button data-media-tab="viral">爆款分析</button>
+              <button class="active" data-media-tab="employees">数据大屏</button>
+              <button data-media-tab="viral">爆款实验室</button>
             </nav>
 
             <section class="employee-view" data-media-tab-panel="employees">
+              <section class="executive-cockpit" aria-labelledby="executiveTitle">
+                <header class="executive-head">
+                  <div>
+                    <small>经营总览 · 同平台口径</small>
+                    <h3 id="executiveTitle">先看结论，再下钻证据</h3>
+                    <p>空值保持“平台未返回”，不把缺失数据当成零。</p>
+                  </div>
+                  <span id="dashboardDataFreshness">正在读取最新批次</span>
+                </header>
+
+                <div class="executive-kpis" aria-label="内容经营核心指标">
+                  <article><small>全部作品</small><b id="dashboardTotalWorks">—</b><span>发布记录</span></article>
+                  <article><small>数据覆盖</small><b id="dashboardMetricCoverage">—</b><span id="dashboardMetricCoverageNote">正在计算</span></article>
+                  <article class="accent"><small>累计播放 / 阅读</small><b id="dashboardTotalViews">—</b><span>仅合计已返回指标</span></article>
+                  <article><small>累计互动</small><b id="dashboardTotalInteractions">—</b><span>点赞、收藏、评论、分享</span></article>
+                  <article><small>可下判断</small><b id="dashboardJudgedWorks">—</b><span id="dashboardJudgedNote">成熟同平台样本</span></article>
+                </div>
+
+                <div class="diagnosis-belt">
+                  <article class="diagnosis-main">
+                    <small>当前最重要的经营判断</small>
+                    <h4 id="dashboardPrimaryInsight">正在计算值得复制的信号</h4>
+                    <p id="dashboardPrimaryProof">数据到达后给出样本、基准和差距。</p>
+                    <strong id="dashboardPrimaryAction">下一步动作正在生成</strong>
+                  </article>
+                  <article class="confidence-card">
+                    <div><small>结论置信度</small><b id="dashboardConfidenceGrade">—</b></div>
+                    <dl>
+                      <div><dt>平台接通</dt><dd id="dashboardConnectedPlatforms">—</dd></div>
+                      <div><dt>成熟样本</dt><dd id="dashboardMatureSamples">—</dd></div>
+                      <div><dt>模型增益</dt><dd id="dashboardModelLift">—</dd></div>
+                    </dl>
+                  </article>
+                </div>
+              </section>
+
+              <section class="analysis-overview-grid">
+                <article class="analysis-block platform-block">
+                  <header><div><small>平台表现</small><h3>流量、互动和中位数对比</h3></div><span id="dashboardPlatformScope">按累计可见流量排序</span></header>
+                  <div class="dashboard-platform-matrix" id="dashboardPlatformMatrix">
+                    <div class="dashboard-loading">正在计算平台表现</div>
+                  </div>
+                </article>
+                <article class="analysis-block trend-block">
+                  <header><div><small>30 天走势</small><h3>内容量与可见流量</h3></div><span>每 5 天一组</span></header>
+                  <div class="dashboard-trend" id="dashboardTrendChart">
+                    <div class="dashboard-loading">正在生成趋势</div>
+                  </div>
+                </article>
+              </section>
+
+              <section class="structure-analysis-grid">
+                <article class="analysis-block"><header><div><small>值得复制</small><h3>高表现共同点</h3></div></header><div class="factor-list" id="dashboardWinningTraits"></div></article>
+                <article class="analysis-block"><header><div><small>应该修正</small><h3>低效内容常见问题</h3></div></header><div class="factor-list weak" id="dashboardWeakReasons"></div></article>
+                <article class="analysis-block action-block"><header><div><small>下一轮实验</small><h3>只做这三件事</h3></div></header><ol class="dashboard-action-list" id="dashboardActionQueue"></ol></article>
+              </section>
+
+              <section class="system-capability-map" aria-labelledby="capabilityTitle">
+                <header>
+                  <div><small>产品能力全景</small><h3 id="capabilityTitle">从数据接入到下一轮内容实验</h3></div>
+                  <span>五层能力形成闭环</span>
+                </header>
+                <ol>
+                  <li><b>01</b><div><strong>数据接入</strong><small id="dashboardCapabilityCoverage">正在读取平台覆盖</small></div><span>账号 + 作品</span></li>
+                  <li><b>02</b><div><strong>内容理解</strong><small>识别主题、形式、钩子、行动引导</small></div><span>结构化</span></li>
+                  <li><b>03</b><div><strong>同台评价</strong><small id="dashboardCapabilitySamples">正在计算成熟样本</small></div><span>中位数 + 分位数</span></li>
+                  <li><b>04</b><div><strong>爆款回测</strong><small id="dashboardCapabilityBacktest">正在读取时间回测</small></div><span>防止拍脑袋</span></li>
+                  <li><b>05</b><div><strong>行动闭环</strong><small>继续、停止、改标题、做对照实验</small></div><span>发布后复核</span></li>
+                </ol>
+              </section>
+
               <section class="employee-command-center" aria-live="polite">
                 <header class="employee-command-head">
                   <div>
@@ -360,7 +438,7 @@
               </section>
             </section>
 
-            <div data-media-tab-panel="decision" hidden>
+            <div class="decision-dashboard-section" data-media-tab-panel="employees">
               <section class="media-thesis" aria-live="polite">
                 <small>当前最强信号</small>
                 <h3 id="mediaCoreInsight">正在找出最值得复制的内容</h3>
@@ -387,7 +465,7 @@
                 </section>
               </div>
 
-              <details class="media-raw">
+              <details class="media-raw" open>
                 <summary><span>完整数据</span><small>搜索、筛选和导出全部作品</small></summary>
                 <section class="media-table-panel">
                   <div class="media-table-head">
@@ -581,6 +659,6 @@
         </form>
       </section>
     </div>
-    <script src="./app.js?v=20260730-3"></script>
+    <script src="./app.js?v=20260803-advanced-2"></script>
   </body>
 </html>

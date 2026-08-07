@@ -100,7 +100,7 @@ function syncIndustryControls() {
 
 const viewNames = {
   overview: "获客总览",
-  media: "AI 员工中心",
+  media: "内容经营数据中台",
   planning: "流量规划",
   topics: "选题中心",
   content: "内容生产",
@@ -651,13 +651,18 @@ function renderViralAnalysis() {
 
 function switchMediaTab(tab) {
   if (!["employees", "decision", "viral"].includes(tab)) return;
-  state.mediaTab = tab;
+  const shouldFocusDecision = tab === "decision";
+  const visibleTab = shouldFocusDecision ? "employees" : tab;
+  state.mediaTab = visibleTab;
   document.querySelectorAll("[data-media-tab]").forEach((button) => {
-    button.classList.toggle("active", button.dataset.mediaTab === tab);
+    button.classList.toggle("active", button.dataset.mediaTab === visibleTab);
   });
   document.querySelectorAll("[data-media-tab-panel]").forEach((panel) => {
-    panel.hidden = panel.dataset.mediaTabPanel !== tab;
+    panel.hidden = panel.dataset.mediaTabPanel !== visibleTab;
   });
+  if (shouldFocusDecision) {
+    document.querySelector(".decision-dashboard-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
 function workPatternSummary(work) {
@@ -735,6 +740,166 @@ function renderMediaDecisionBoard() {
   if (!evaluation) return;
   renderMediaDecisionList("#mediaGoodList", featuredMediaRows(evaluation.good), "good");
   renderMediaDecisionList("#mediaBadList", featuredMediaRows(evaluation.stop), "bad");
+}
+
+function dashboardPercent(value) {
+  return Number.isFinite(value) ? `${Math.round(value * 100)}%` : "—";
+}
+
+function dashboardIssueStats(rows) {
+  const issues = [
+    { label: "开头缺少明确钩子", description: "第一屏没有直接给判断、冲突或结果。", test: (work) => !work.hasHook },
+    { label: "没有行动引导", description: "读完以后不知道下一步应该关注、评论或继续看什么。", test: (work) => !work.hasCta },
+    { label: "标题信息过多", description: "标题超过 24 个字，核心承诺容易被稀释。", test: (work) => String(work.title || "").replace(/\s/g, "").length > 24 },
+    { label: "缺少具体对象", description: "没有直接点出老板、企业、老师、工厂或创作者。", test: (work) => !mediaPatterns.find((pattern) => pattern.id === "person").test(work) },
+    { label: "缺少方法或证据", description: "标题里没有实测、案例、方法、步骤或可验证动作。", test: (work) => !mediaPatterns.find((pattern) => pattern.id === "proof").test(work) && !mediaPatterns.find((pattern) => pattern.id === "method").test(work) },
+  ];
+  return issues.map((issue) => {
+    const matches = rows.filter(issue.test);
+    return { ...issue, count: matches.length, rate: rows.length ? matches.length / rows.length : 0, sample: matches[0] };
+  }).filter((issue) => issue.count > 0).sort((a, b) => b.rate - a.rate || b.count - a.count);
+}
+
+function dashboardTrendRows(rows) {
+  const end = Date.parse(state.media?.generatedAt || "") || Date.now();
+  const day = 24 * 60 * 60 * 1000;
+  const windows = Array.from({ length: 6 }, (_, index) => {
+    const start = end - (30 - index * 5) * day;
+    const stop = start + 5 * day;
+    const items = rows.filter((work) => {
+      const published = chronologicalTime(work);
+      return published >= start && published < stop;
+    });
+    return {
+      start,
+      stop,
+      works: items.length,
+      views: items.reduce((sum, work) => sum + (metricValue(work, "views") || 0), 0),
+    };
+  });
+  const maxViews = Math.max(1, ...windows.map((item) => item.views));
+  return windows.map((item) => ({
+    ...item,
+    height: item.views > 0 ? Math.max(8, Math.round(Math.log1p(item.views) / Math.log1p(maxViews) * 100)) : 3,
+  }));
+}
+
+function renderAdvancedDashboard() {
+  const data = state.media;
+  const evaluation = state.mediaEvaluation;
+  const model = state.viralModel;
+  if (!data || !evaluation || !model) return;
+  const summary = data.summary || {};
+  const coverage = data.coverage || {};
+  const rolling = model.rolling;
+  const metricCoverage = summary.works ? Number(summary.withMetrics || 0) / Number(summary.works) : null;
+  const judged = evaluation.good.length + evaluation.stop.length;
+  const modelLift = rolling.precision === null || rolling.baseline === null
+    ? null
+    : rolling.precision - rolling.baseline;
+  const stableFactors = rolling.factorStability
+    .filter((factor) => factor.positiveFolds >= Math.max(2, rolling.folds.length - 1) && factor.averageLift > 0)
+    .slice(0, 4);
+  const strongest = stableFactors[0] || evaluation.patterns[0];
+  const issues = dashboardIssueStats(evaluation.stop);
+  const topIssue = issues[0];
+  const confidence = rolling.samples >= 80 && rolling.folds.length === 4 && modelLift > 0
+    ? "B · 可辅助决策"
+    : rolling.samples >= 40 ? "C · 继续积累" : "D · 样本不足";
+
+  document.querySelector("#dashboardDataFreshness").textContent = `批次 ${new Date(data.generatedAt).toLocaleString("zh-CN", { hour12: false })}`;
+  document.querySelector("#dashboardTotalWorks").textContent = formatMetric(summary.works);
+  document.querySelector("#dashboardMetricCoverage").textContent = dashboardPercent(metricCoverage);
+  document.querySelector("#dashboardMetricCoverageNote").textContent = `${formatMetric(summary.withMetrics)} 条作品有真实指标`;
+  document.querySelector("#dashboardTotalViews").textContent = formatMetric(summary.views);
+  document.querySelector("#dashboardTotalInteractions").textContent = formatMetric(summary.interactions);
+  document.querySelector("#dashboardJudgedWorks").textContent = formatMetric(judged);
+  document.querySelector("#dashboardJudgedNote").textContent = `${formatMetric(evaluation.good.length)} 条继续 · ${formatMetric(evaluation.stop.length)} 条先停`;
+  document.querySelector("#dashboardConfidenceGrade").textContent = confidence;
+  document.querySelector("#dashboardConnectedPlatforms").textContent = `${coverage.connectedPlatforms || 0} / ${coverage.totalPlatforms || 0}`;
+  document.querySelector("#dashboardMatureSamples").textContent = formatMetric(model.matureSamples);
+  document.querySelector("#dashboardModelLift").textContent = modelLift === null ? "样本不足" : `${modelLift >= 0 ? "+" : ""}${Math.round(modelLift * 100)} 个百分点`;
+  document.querySelector("#dashboardCapabilityCoverage").textContent = `${coverage.connectedPlatforms || 0}/${coverage.totalPlatforms || 0} 个平台已接通，${formatMetric(coverage.accountMetricRows)} 条账号指标`;
+  document.querySelector("#dashboardCapabilitySamples").textContent = `${formatMetric(model.matureSamples)} 条成熟作品进入同平台比较`;
+  document.querySelector("#dashboardCapabilityBacktest").textContent = `${rolling.folds.length} 段时间回测 · ${formatMetric(rolling.samples)} 条验证样本`;
+
+  if (strongest) {
+    const factorLabel = strongest.label || "稳定结构";
+    const factorLift = Number(strongest.averageLift ?? strongest.lift ?? 0);
+    document.querySelector("#dashboardPrimaryInsight").textContent = `「${factorLabel}」是当前最值得复制的内容信号`;
+    document.querySelector("#dashboardPrimaryProof").textContent = `${model.matureSamples} 条成熟作品、${rolling.folds.length} 段时间回测；该结构平均高于基准 ${Math.max(0, Math.round(factorLift * 100))} 个百分点。当前共识别 ${evaluation.good.length} 条领先内容和 ${evaluation.stop.length} 条偏弱内容。`;
+    document.querySelector("#dashboardPrimaryAction").textContent = `下一条：保留「${factorLabel}」的开头结构，只替换一个相邻主题做对照。`;
+  } else {
+    document.querySelector("#dashboardPrimaryInsight").textContent = "先继续积累同平台成熟样本";
+    document.querySelector("#dashboardPrimaryProof").textContent = "当前没有结构信号在多段时间回测中保持稳定。";
+    document.querySelector("#dashboardPrimaryAction").textContent = "下一条：先做同主题、不同标题的单变量实验。";
+  }
+
+  const platformRows = [...(data.platforms || [])]
+    .sort((a, b) => Number(b.views || 0) - Number(a.views || 0) || Number(b.metrics || 0) - Number(a.metrics || 0));
+  const platformsWithMetrics = platformRows.filter((platform) => Number(platform.metrics || 0) > 0).length;
+  document.querySelector("#dashboardPlatformScope").textContent = `${platformRows.length} 个发布平台 · ${platformsWithMetrics} 个有作品指标`;
+  const maxPlatformViews = Math.max(1, ...platformRows.map((platform) => Number(platform.views || 0)));
+  document.querySelector("#dashboardPlatformMatrix").innerHTML = platformRows.length ? platformRows.map((platform) => {
+    const hasMetrics = Number(platform.metrics || 0) > 0;
+    const width = hasMetrics ? Math.max(2, Math.round(Number(platform.views || 0) / maxPlatformViews * 100)) : 0;
+    return `
+      <div class="dashboard-platform-row ${hasMetrics ? "live" : "missing"}">
+        <span class="dashboard-platform-mark">${escapeHtml(String(platform.platform || "平台").slice(0, 1))}</span>
+        <div class="dashboard-platform-copy"><b>${escapeHtml(platform.platform || "未知平台")}</b><small>${formatMetric(platform.metrics)} 条指标 · ${formatMetric(platform.works)} 条发布</small></div>
+        <div class="dashboard-platform-bar"><i style="width:${width}%"></i></div>
+        <strong>${hasMetrics ? formatMetric(platform.views) : "未返回"}<small>播放 / 阅读</small></strong>
+        <span class="dashboard-platform-median">中位 ${hasMetrics ? formatMetric(platform.medianViews) : "—"}</span>
+        <span class="dashboard-platform-interaction">互动 ${hasMetrics ? formatMetric(platform.interactions) : "—"}</span>
+      </div>
+    `;
+  }).join("") : '<div class="dashboard-loading">平台数据暂未返回</div>';
+
+  const trends = dashboardTrendRows(data.metricWorks || []);
+  document.querySelector("#dashboardTrendChart").innerHTML = `
+    <div class="trend-scale"><span>${formatMetric(Math.max(...trends.map((item) => item.views)))}</span><span>可见流量</span><span>0</span></div>
+    <div class="trend-columns">${trends.map((item) => `
+      <div class="trend-column" title="${formatMetric(item.views)} 播放/阅读，${item.works} 条作品">
+        <strong>${formatMetric(item.views)}</strong>
+        <div><i style="height:${item.height}%"></i></div>
+        <small>${new Date(item.start).getMonth() + 1}/${new Date(item.start).getDate()}</small>
+        <span>${item.works} 条</span>
+      </div>
+    `).join("")}</div>
+  `;
+
+  document.querySelector("#dashboardWinningTraits").innerHTML = stableFactors.length ? stableFactors.map((factor, index) => `
+    <div class="factor-row">
+      <span>${String(index + 1).padStart(2, "0")}</span>
+      <div><b>${escapeHtml(factor.label)}</b><small>${escapeHtml(factor.description)}</small></div>
+      <strong>${factor.positiveFolds}/${rolling.folds.length}<small>时间段为正</small></strong>
+    </div>
+  `).join("") : '<div class="dashboard-loading">稳定共同点仍在积累</div>';
+
+  document.querySelector("#dashboardWeakReasons").innerHTML = issues.length ? issues.slice(0, 4).map((issue, index) => `
+    <div class="factor-row">
+      <span>${String(index + 1).padStart(2, "0")}</span>
+      <div><b>${escapeHtml(issue.label)}</b><small>${escapeHtml(issue.description)}</small></div>
+      <strong>${dashboardPercent(issue.rate)}<small>${issue.count} 条命中</small></strong>
+    </div>
+  `).join("") : '<div class="dashboard-loading">偏弱样本不足，暂不归因</div>';
+
+  const topPlatform = platformRows.find((platform) => Number(platform.metrics || 0) > 0);
+  const missingPlatforms = coverage.missingPlatforms || [];
+  const actions = [
+    strongest
+      ? `用「${strongest.label}」重做一个相邻主题，只改主题，不同时改形式。`
+      : "选一个已经发布满 48 小时的主题，做两版标题对照。",
+    topIssue
+      ? `优先修复「${topIssue.label}」：从偏弱内容里挑 1 条重写标题和首屏。`
+      : "继续积累偏弱样本，再决定停止哪些结构。",
+    missingPlatforms.length
+      ? `补回 ${missingPlatforms.slice(0, 2).join("、")} 数据；缺失指标继续显示为“平台未返回”。`
+      : `围绕 ${topPlatform?.platform || "主平台"} 的高表现主题连续测试 3 条。`,
+  ];
+  document.querySelector("#dashboardActionQueue").innerHTML = actions.map((action, index) => `
+    <li><span>${String(index + 1).padStart(2, "0")}</span><p>${escapeHtml(action)}</p></li>
+  `).join("");
 }
 
 function hasEmployeeNumber(value) {
@@ -1167,7 +1332,7 @@ function renderMediaTable() {
     return `
       <tr>
         <td>${safeWorkUrl(work)
-          ? `<a class="media-work-button" href="${escapeHtml(safeWorkUrl(work))}"><b>${escapeHtml(work.title || "未命名作品")}</b><small>${escapeHtml(work.publishedAt || "时间未知")} · ${escapeHtml(work.topic || "待归类")}</small></a>`
+          ? `<a class="media-work-button" href="${escapeHtml(safeWorkUrl(work))}" target="_blank" rel="noopener noreferrer"><b>${escapeHtml(work.title || "未命名作品")}</b><small>${escapeHtml(work.publishedAt || "时间未知")} · ${escapeHtml(work.topic || "待归类")}</small></a>`
           : `<span class="media-work-button"><b>${escapeHtml(work.title || "未命名作品")}</b><small>${escapeHtml(work.publishedAt || "时间未知")} · ${escapeHtml(work.topic || "待归类")}</small></span>`}</td>
         <td><span class="media-platform-tag">${escapeHtml(work.platform || "未知")}</span></td>
         <td><strong>${formatMetric(work.views)}</strong></td>
@@ -1197,6 +1362,8 @@ function renderMedia() {
   document.querySelector("#mediaInsightProof").textContent = strongest
     ? `四段都为正，平均比基准高 ${Math.round(strongest.averageLift * 100)} 个百分点；结论来自 ${state.viralModel.matureSamples} 条成熟作品。`
     : "只有同平台样本足够，才会进入“值得复制”或“应该停止”。";
+
+  renderAdvancedDashboard();
 
   const platformSelect = document.querySelector("#mediaPlatformFilter");
   const current = platformSelect.value;

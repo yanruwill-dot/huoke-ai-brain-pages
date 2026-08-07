@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07121f" />
+    <title>报警判令｜颜汝 CEO 驾驶舱</title>
+    <link rel="icon" href="./assets/yanru-system-director.jpg" />
+    <link rel="stylesheet" href="./cockpit.css?v=20260807-3" />
+  </head>
+  <body>
+    <div class="cockpit-shell">
+      <header class="cockpit-header">
+        <a class="cockpit-brand" href="./index.html" aria-label="返回内容经营数据中台">
+          <span class="brand-orbit"><i></i><b>颜</b></span>
+            <span><strong>颜汝 · 报警判令</strong><small>CEO COMMAND DECK / BLACKOUT MODE</small></span>
+        </a>
+        <div class="header-state">
+          <span class="live-dot" id="connectionDot"></span>
+          <div><b id="connectionTitle">正在连接数据中心</b><small id="connectionDetail">读取真实回传快照</small></div>
+          <button class="refresh-button" id="refreshButton" type="button"><span>↻</span>刷新</button>
+        </div>
+      </header>
+
+      <main class="cockpit-main">
+        <section class="hero-strip">
+          <div>
+            <p class="eyebrow">CEO COMMAND DECK <span id="todayStamp">—</span></p>
+            <h1 id="pageTitle">报 · 今日战报</h1>
+            <p id="pageSubtitle">昨夜黑灯扫描结束，今天只看公司发生了什么、哪里赢了、哪里掉链子。</p>
+          </div>
+          <div class="source-proof">
+            <span class="source-ring"><i></i></span>
+            <div><b>四步报警判令</b><small id="sourceLine">夜间扫描 → 战报 → 风险 → 判令 → 军令</small></div>
+          </div>
+        </section>
+
+        <nav class="cockpit-nav" aria-label="CEO 四舱导航">
+          <button class="active" data-panel="brief" type="button"><span>报</span><b>报 · 今日战报</b><small>昨夜扫描了什么</small></button>
+          <button data-panel="hologram" type="button"><span>警</span><b>警 · 风险警报</b><small>只看红灯和黄灯</small></button>
+          <button data-panel="decision" type="button"><span>判</span><b>判 · AI 判令</b><small>采纳还是驳回</small></button>
+          <button data-panel="execution" type="button"><span>令</span><b>令 · 军令执行</b><small>任务是否落地</small></button>
+        </nav>
+
+        <div class="data-note" id="dataNote"><span>黑灯状态</span><b>正在读取</b><small>员工电脑、日报、CRM、财务尚未接入，不显示猜测值</small></div>
+
+        <section class="cockpit-panel active" data-panel-view="brief">
+          <div class="brief-command-grid">
+            <article class="panel-card command-reactor">
+              <div class="card-head"><div><span class="card-kicker cyan">BLACKOUT SCAN / REPORT</span><h2>昨夜公司战况</h2></div><span class="mini-date" id="pulseDate">—</span></div>
+              <div class="reactor-stage">
+                <div class="reactor-halo halo-a"></div><div class="reactor-halo halo-b"></div><div class="reactor-halo halo-c"></div>
+                <div class="reactor-core"><span class="reactor-scan"></span><div class="pulse-score"><strong id="pulseScore">—</strong><span>数据完整度</span><i><b id="pulseScoreBar"></b></i></div></div>
+                <div class="reactor-axis axis-x"></div><div class="reactor-axis axis-y"></div>
+                <div class="reactor-label label-top">DATA INTEGRITY <b>实时计算</b></div>
+                <div class="reactor-label label-bottom">颜汝数据中心 <b>CONNECTED</b></div>
+              </div>
+              <div class="pulse-meta"><span><b id="pulseWorks">—</b><small>发布记录</small></span><span><b id="pulseMetrics">—</b><small>已回传指标</small></span><span><b id="pulseViews">—</b><small>播放 / 阅读</small></span></div>
+            </article>
+            <article class="panel-card signal-stream-card">
+              <div class="card-head"><div><span class="card-kicker danger">REPORT / 01</span><h2>今天最该先关注的事</h2></div><span class="signal-chip" id="briefSignal">实时归纳</span></div>
+              <div class="priority-list" id="priorityList"></div>
+            </article>
+            <article class="panel-card span-8">
+              <div class="card-head"><div><span class="card-kicker amber">BATTLE RESULT</span><h2>昨天打了几场仗</h2></div><small class="muted-label">已接入经营数据</small></div>
+              <div class="signal-grid" id="signalGrid"></div>
+            </article>
+            <article class="panel-card span-4">
+              <div class="card-head"><div><span class="card-kicker green">WINNING LINE</span><h2>赢下来的业务线</h2></div></div>
+              <div class="top-work" id="topWork"></div>
+            </article>
+            <article class="panel-card span-12 strategic-panel">
+              <div class="card-head"><div><span class="card-kicker violet">MISSION BOARD / TOP 03</span><h2>最重要的事情推进进度</h2></div><small class="muted-label">战略项目真实进度待接入</small></div>
+              <div class="strategic-grid" id="strategicProgress"></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="cockpit-panel" data-panel-view="hologram">
+          <div class="panel-grid">
+            <article class="panel-card span-12 hologram-map">
+              <div class="card-head"><div><span class="card-kicker danger">RED / YELLOW ALERTS</span><h2>风险警报，只看红灯和黄灯</h2></div><small class="muted-label">先看异常，正常项自动收起</small></div>
+              <div class="holo-flow" id="holoFlow"></div>
+            </article>
+            <article class="panel-card span-8">
+              <div class="card-head"><div><span class="card-kicker cyan">RISK SOURCES</span><h2>风险来自哪里</h2></div><small class="muted-label">每条警报都带数据证据</small></div>
+              <div class="platform-table" id="platformTable"></div>
+            </article>
+            <article class="panel-card span-4">
+              <div class="card-head"><div><span class="card-kicker amber">ACCESS BOUNDARY</span><h2>扫描接入边界</h2></div></div>
+              <div class="quality-list" id="qualityList"></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="cockpit-panel" data-panel-view="decision">
+          <div class="panel-grid">
+            <article class="panel-card span-5 decision-hero">
+              <span class="card-kicker violet">JUDGE / AI RECOMMENDATION</span>
+              <h2>AI 先给方案，老板只判断行不行。</h2>
+              <p>红灯先做什么，黄灯先停什么。每条建议都把证据、风险和边界摊开；点“行 / 不行”后，只记录当前驾驶舱的决策偏好。</p>
+              <div class="decision-loop"><span>报警</span><i>→</i><b>方案</b><i>→</i><em>判断</em><i>→</i><span>偏好学习</span></div>
+              <div class="decision-counts" id="decisionCounts"></div>
+            </article>
+            <article class="panel-card span-7">
+              <div class="card-head"><div><span class="card-kicker green">JUDGEMENT QUEUE</span><h2>待你判：行，还是不行</h2></div><small class="muted-label">AI 会记住你的选择</small></div>
+              <div class="decision-list" id="decisionList"></div>
+            </article>
+            <article class="panel-card span-12">
+              <div class="card-head"><div><span class="card-kicker cyan">EVIDENCE / RISK BOARD</span><h2>每个方案的数据支撑与风险评估</h2></div><small class="muted-label">只引用已回传指标</small></div>
+              <div class="evidence-grid" id="evidenceGrid"></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="cockpit-panel" data-panel-view="execution">
+          <div class="panel-grid">
+            <article class="panel-card span-4 execution-score">
+              <div class="card-head"><div><span class="card-kicker green">ORDER / BLACKOUT LOOP</span><h2>军令落地状态</h2></div></div>
+              <div class="execution-ring"><div><strong id="executionRate">—</strong><small>内容链路成功率</small></div></div>
+              <div class="execution-meta" id="executionMeta"></div>
+            </article>
+            <article class="panel-card span-8">
+              <div class="card-head"><div><span class="card-kicker amber">COMMAND ORDERS</span><h2>判完以后，自动拆成军令</h2></div><small class="muted-label">当前为建议军令，尚未下发</small></div>
+              <div class="execution-list" id="executionList"></div>
+            </article>
+            <article class="panel-card span-12">
+              <div class="card-head"><div><span class="card-kicker cyan">RECEIPT / CAPACITY</span><h2>任务分配、员工饱和度与回执</h2></div></div>
+              <div class="ops-grid" id="opsGrid"></div>
+            </article>
+          </div>
+        </section>
+
+        <footer class="cockpit-footer">
+          <div><span class="footer-led"></span><b>颜汝数据中心</b><small id="footerSource">数据源准备中</small></div>
+          <a href="./index.html">返回内容经营数据中台 ↗</a>
+        </footer>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <script src="./cockpit.js?v=20260807-2"></script>
+  </body>
+</html>
