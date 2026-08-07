@@ -44,6 +44,45 @@ function articleGroups() {
   return { rows, good, weak };
 }
 
+function socialPlatformRows() {
+  return (state.payload?.platforms || [])
+    .filter((row) => Number(row.success || 0) > 0 || Number(row.metrics || 0) > 0 || Number(row.views || 0) > 0 || Number(row.interactions || 0) > 0)
+    .sort((a, b) => (Number(b.views || 0) - Number(a.views || 0)) || (Number(b.metrics || 0) - Number(a.metrics || 0)));
+}
+
+function platformHealth(row) {
+  const views = Number(row.views || 0);
+  const median = Number(row.medianViews || 0);
+  const metrics = Number(row.metrics || 0);
+  if (!metrics && !views) return { label: '等数据', tone: 'muted', suggestion: `先确认${platformLabel(row.platform)}的作品指标是否持续返回。` };
+  if (median > 0 && views < median * 0.6) return { label: '需优化', tone: 'red', suggestion: `重写${platformLabel(row.platform)}的标题和开头，连续测试 3 条。` };
+  if (median > 0 && views > median * 1.4) return { label: '表现好', tone: 'good', suggestion: `保留${platformLabel(row.platform)}当前结构，换相邻主题再验证。` };
+  return { label: '稳定观察', tone: 'neutral', suggestion: `继续观察${platformLabel(row.platform)}，先不要大改方向。` };
+}
+
+function improvementRecommendations() {
+  const rows = socialPlatformRows();
+  const measurable = rows.filter((row) => Number(row.metrics || 0) > 0 || Number(row.views || 0) > 0);
+  const weak = measurable.find((row) => platformHealth(row).tone === 'red');
+  const strong = measurable.find((row) => platformHealth(row).tone === 'good');
+  const waiting = rows.find((row) => Number(row.success || 0) > 0 && !Number(row.metrics || 0) && !Number(row.views || 0));
+  const actions = [];
+  if (weak) {
+    const health = platformHealth(weak);
+    actions.push({ id: 'optimize-platform', tag: 'OPTIMIZE / 01', tone: 'red', title: `先优化${platformLabel(weak.platform)}的首屏和标题`, situation: `状态：${platformLabel(weak.platform)} 当前真实播放 ${fmt(weak.views)}，低于平台中位 ${fmt(weak.medianViews)}。`, action: `建议：${health.suggestion}`, evidence: `数据支撑：${fmt(weak.metrics)} 条作品 · ${fmt(weak.views)} 次播放 / 阅读`, risk: '风险：继续沿用当前开头，低效结构会被重复放大。', certainty: '优先级：高' });
+  }
+  if (strong) {
+    const health = platformHealth(strong);
+    actions.push({ id: 'amplify-platform', tag: 'AMPLIFY / 02', tone: 'neutral', title: `放大${platformLabel(strong.platform)}的高信号结构`, situation: `状态：${platformLabel(strong.platform)} 当前真实播放 ${fmt(strong.views)}，明显高于平台中位 ${fmt(strong.medianViews)}。`, action: `建议：${health.suggestion}`, evidence: `数据支撑：${fmt(strong.metrics)} 条作品 · ${fmt(strong.interactions)} 次互动`, risk: '风险：只复制一个标题，可能把偶然结果误当成稳定方法。', certainty: '确定性：中高' });
+  }
+  if (waiting) {
+    actions.push({ id: 'repair-metrics', tag: 'METRICS / 03', tone: 'neutral', title: `补齐${platformLabel(waiting.platform)}的真实指标`, situation: `状态：${platformLabel(waiting.platform)} 有真实发布记录，但当前没有可判断的作品指标。`, action: `建议：先确认平台指标接口，再决定内容好坏；空值不当成 0。`, evidence: `数据支撑：${fmt(waiting.success)} 条已发布记录 · 指标暂未返回`, risk: '风险：没有指标时直接改内容，容易把数据缺口误判成内容问题。', certainty: '边界：先补证据' });
+  }
+  if (!actions.length) actions.push({ id: 'observe-platforms', tag: 'OBSERVE / 01', tone: 'neutral', title: '继续积累真实平台样本', situation: '状态：当前没有足够的可比较数据。', action: '建议：保持发布节奏，等同平台指标形成样本后再调整方向。', evidence: '数据支撑：当前平台回传样本不足', risk: '风险：样本太少时过早下结论。', certainty: '边界：先积累' });
+  if (actions.length < 3) actions.push({ id: 'keep-testing', tag: `TEST / 0${actions.length + 1}`, tone: 'neutral', title: '围绕当前高信号主题做连续验证', situation: '状态：单条表现只能作为方向信号，还需要连续样本确认。', action: '建议：保留有效开头和表达节奏，只替换相邻主题，连续测试 3 条。', evidence: `数据支撑：当前已有 ${fmt(measurable.length)} 个可比较平台样本`, risk: '风险：改动太多会失去可比性，无法判断是哪一步起作用。', certainty: '下一步：做对照' });
+  return actions.slice(0, 3);
+}
+
 function readLocalFeedback() {
   try { return JSON.parse(localStorage.getItem('yanru-article-feedback') || '{}'); } catch { return {}; }
 }
@@ -72,102 +111,59 @@ function setDataNote() {
   const ageHours = generated ? (Date.now() - generated.getTime()) / 3600000 : Infinity;
   const stale = ageHours > 36;
   note.classList.toggle('stale', stale);
-  note.querySelector('b').textContent = state.targetConnected ? (stale ? '快照较旧' : '已接通') : '文章系统未接入';
-  note.querySelector('small').textContent = `回传时间 ${generated ? generated.toLocaleString('zh-CN', { hour12: false }) : '未提供'} · ${state.targetConnected ? '文章草稿、发布回执、平台效果已接通' : '当前只读取平台效果快照，文章系统需要登录后接通'}`;
-  $('#sourceLine').textContent = `${payload.source || '数据中心快照'} · ${payload.coverage?.connectedPlatforms || '—'}/${payload.coverage?.totalPlatforms || '—'} 个平台已接通`;
+  note.querySelector('b').textContent = state.targetConnected ? (stale ? '快照较旧' : '已接通') : '社媒快照';
+  note.querySelector('small').textContent = `更新时间 ${generated ? generated.toLocaleString('zh-CN', { hour12: false }) : '未提供'} · ${state.targetConnected ? '真实社媒状态与内容反馈已接通' : '当前读取真实社媒平台效果快照'}`;
+  $('#sourceLine').textContent = `${payload.source || '社媒数据快照'} · ${payload.coverage?.connectedPlatforms || '—'}/${payload.coverage?.totalPlatforms || '—'} 个平台已接通`;
   $('#todayStamp').textContent = generated ? `LAST SYNC ${generated.toLocaleDateString('zh-CN')}` : 'LAST SYNC —';
 }
 
 function renderBrief() {
-  const { summary = {}, coverage: cover = {} } = state.payload || {};
+  const { summary = {} } = state.payload || {};
   const works = summary.works || 0;
-  const published = summary.published || 0;
-  const failed = summary.failed || 0;
   const withMetrics = summary.withMetrics || 0;
-  const waiting = summary.waitingMetrics || 0;
   const coverageRate = works ? withMetrics / works : 0;
+  const platforms = socialPlatformRows();
+  const recommendations = improvementRecommendations();
   $('#pulseScore').textContent = pct(coverageRate);
   $('#pulseScoreBar').style.width = `${Math.min(100, coverageRate * 100)}%`;
   $('#pulseWorks').textContent = fmt(works);
   $('#pulseMetrics').textContent = fmt(withMetrics);
   $('#pulseViews').textContent = fmt(summary.views);
   $('#pulseDate').textContent = state.payload?.generatedAt ? new Date(state.payload.generatedAt).toLocaleDateString('zh-CN') : '—';
-  $('#briefSignal').textContent = waiting ? `${fmt(waiting)} 条待回传` : '回传正常';
-  const priorities = [
-    failed ? ['01', `先处理 ${fmt(failed)} 条发布失败`, '发布链路有明确异常，先查失败原因和目标平台，不把失败记录算成有效曝光。', '执行中心'] : ['01', '发布链路保持观察', '当前快照没有新的发布失败信号，继续看平台回传是否完整。', '观察'],
-    waiting ? ['02', `补齐 ${fmt(waiting)} 条作品回传`, '这些作品已有发布记录，但平台没有返回完整传播指标，暂时不能判断好坏。', '数据中心'] : ['02', '保持指标回传检查', '当前作品指标已完成回传，继续按平台中位数比较。', '数据中心'],
-    (cover.missingPlatforms || []).length ? ['03', `确认 ${cover.missingPlatforms.join('、')} 的接入边界`, '这些平台当前没有有效指标回传，先确认账号权限或平台接口状态。', '连接检查'] : ['03', '把高信号内容做连续验证', '只挑已有播放与互动数据的主题，连续做同结构验证，不用单条结果下结论。', '决策中心'],
-  ];
-  $('#priorityList').innerHTML = priorities.map(([rank, title, desc, tag]) => `<div class="priority-row"><span>${rank}</span><div><strong>${escapeHtml(title)}</strong><small>${escapeHtml(desc)}</small></div><em>${escapeHtml(tag)}</em></div>`).join('');
-  const signalItems = [
-    ['昨日战役', fmt(works), '已记录的内容与发布动作', 'good'],
-    ['赢下', fmt(published), `${works ? ((published / works) * 100).toFixed(1) : '—'}% 发布成功`, published / Math.max(works, 1) > .8 ? 'good' : 'warn'],
-    ['掉链子', fmt(failed), '发布失败，需要回查', failed ? 'warn' : 'good'],
-    ['钱 / 余额', '未接入', '财务系统尚未连接，不显示猜测值', 'warn'],
-  ];
-  $('#signalGrid').innerHTML = signalItems.map(([label, value, desc, type]) => `<div class="signal-item ${type}"><b>${escapeHtml(value)}</b><strong>${escapeHtml(label)}</strong><small>${escapeHtml(desc)}</small></div>`).join('');
+  $('#briefSignal').textContent = `${fmt(platforms.length)} 个平台状态`;
+  $('#priorityList').innerHTML = recommendations.map((item, index) => `<div class="priority-row"><span>0${index + 1}</span><div><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.action)}</small></div><em>${escapeHtml(item.tag.split(' / ')[0])}</em></div>`).join('');
+  $('#signalGrid').innerHTML = platforms.slice(0, 4).map((platform) => { const health = platformHealth(platform); return `<div class="signal-item ${health.tone}"><b>${fmt(platform.views)}</b><strong>${escapeHtml(platformLabel(platform.platform))} · ${escapeHtml(health.label)}</strong><small>${fmt(platform.metrics)} 条作品 · 互动 ${fmt(platform.interactions)}</small></div>`; }).join('') || '<div class="brief-empty">暂时没有可用的真实平台状态。</div>';
   const top = [...metricWorks()].sort((a, b) => (b.views || 0) - (a.views || 0))[0];
-  $('#topWork').innerHTML = top ? `<div class="work-rank"><span>NO. 01</span><b>${escapeHtml(platformLabel(top.platform))}</b></div><div><h3>${escapeHtml(titleOf(top))}</h3><p>${escapeHtml(top.analysis?.judgement || '已有真实指标，进入决策中心继续比较。')}</p></div><div class="work-stats"><span>播放 / 阅读 ${fmt(top.views)}</span><span>互动 ${fmt(top.interactions)}</span><span>互动率 ${pct(top.interactionRate)}</span></div>` : '<p class="muted-label">当前没有已回传作品。</p>';
+  const topPlatform = platforms[0];
+  $('#topWork').innerHTML = top ? `<div class="work-rank"><span>NO. 01</span><b>${escapeHtml(platformLabel(top.platform))}</b></div><div><h3>${escapeHtml(titleOf(top))}</h3><p>${escapeHtml(recommendations[0]?.action || '已有真实指标，继续做同平台验证。')}</p></div><div class="work-stats"><span>播放 / 阅读 ${fmt(top.views)}</span><span>互动 ${fmt(top.interactions)}</span><span>互动率 ${pct(top.interactionRate)}</span></div>` : topPlatform ? `<div class="work-rank"><span>TOP PLATFORM</span><b>${escapeHtml(platformLabel(topPlatform.platform))}</b></div><div><h3>平台有真实运营记录，但还缺少可判断作品指标</h3><p>${escapeHtml(platformHealth(topPlatform).suggestion)}</p></div>` : '<p class="muted-label">当前没有可用的真实平台状态。</p>';
 }
 
 function renderHologram() {
-  const { summary = {}, coverage: cover = {}, platforms = [] } = state.payload || {};
+  const { summary = {}, coverage: cover = {} } = state.payload || {};
+  const platforms = socialPlatformRows();
   const metricCount = summary.withMetrics || 0;
-  const redCount = summary.failed || 0;
-  const yellowCount = summary.waitingMetrics || 0;
-  const gapCount = (cover.missingPlatforms || []).length;
+  const topPlatform = platforms[0];
+  const needsAction = platforms.filter((row) => ['red', 'muted'].includes(platformHealth(row).tone)).length;
   const holo = [
-    ['01', '红灯', fmt(redCount), '发布链路异常，今天必须回查'],
-    ['02', '黄灯', fmt(yellowCount), '已有记录，但效果数据未回传'],
-    ['03', '接入边界', fmt(gapCount), '平台或业务系统尚未接入'],
-    ['04', '可判样本', fmt(metricCount), '已有数据支撑的真实样本'],
+    ['01', '平台状态', fmt(platforms.length), '最近有真实运营记录的平台'],
+    ['02', '可判样本', fmt(metricCount), '已有真实指标的作品'],
+    ['03', '待处理', fmt(needsAction), '需要优化或补齐指标的平台'],
+    ['04', '主阵地', topPlatform ? platformLabel(topPlatform.platform) : '—', '当前可见数据最多的平台'],
   ];
   $('#holoFlow').innerHTML = holo.map(([num, label, value, desc]) => `<div class="holo-step"><span>${num}</span><strong>${label}</strong><small>${desc}</small><b>${value}</b></div>`).join('');
-  const rows = [...platforms].sort((a, b) => (b.views || 0) - (a.views || 0));
-  $('#platformTable').innerHTML = `<div class="platform-row head"><span>风险来源</span><span>红灯</span><span>黄灯</span><span>证据</span><span>状态</span></div>${rows.map((row) => { const red = row.failed || 0; const yellow = Math.max(0, (row.works || 0) - (row.metrics || 0) - red); const status = red ? '红灯' : yellow ? '黄灯' : row.metrics ? '有证据' : '未接入'; return `<div class="platform-row"><span class="platform-name">${escapeHtml(platformLabel(row.platform))}</span><b class="risk-red">${fmt(red)}</b><b class="risk-yellow">${fmt(yellow)}</b><b>${fmt(row.metrics)}</b><b class="risk-status">${status}</b></div>`; }).join('')}`;
+  $('#platformTable').innerHTML = `<div class="platform-row head"><span>平台</span><span>发布</span><span>作品指标</span><span>播放 / 阅读</span><span>状态</span></div>${platforms.map((row) => { const health = platformHealth(row); return `<div class="platform-row"><span class="platform-name">${escapeHtml(platformLabel(row.platform))}</span><b>${fmt(row.success)}</b><b>${fmt(row.metrics)}</b><b>${fmt(row.views)}</b><b class="risk-status ${health.tone}">${escapeHtml(health.label)}</b></div>`; }).join('') || '<div class="brief-empty">暂时没有可用的真实平台状态。</div>'}`;
   const qualities = [
-    ['夜间扫描', '内容经营', '当前快照来自蚁小二与平台概览，不是员工电脑扫描', 'ok'],
-    ['员工日报', '未接入', '暂不提供员工工作量、能力和饱和度判断', 'warn'],
-    ['CRM / 财务', '未接入', '客户跟进、投流成本、收入余额无法推断', 'warn'],
-    ['决策偏好', '本地记录', '只记录当前页面采纳 / 驳回，不下发外部系统', 'ok'],
+    ['数据来源', '社媒回传', '只读取发布记录与平台返回的真实指标', 'ok'],
+    ['可判样本', fmt(metricCount), '没有指标的作品不参与好坏判断', metricCount ? 'ok' : 'warn'],
+    ['主阵地', topPlatform ? platformLabel(topPlatform.platform) : '待确认', '按当前真实播放 / 阅读量排序', topPlatform ? 'ok' : 'warn'],
+    ['缺失平台', (cover.missingPlatforms || []).length ? cover.missingPlatforms.join('、') : '无', '只作为接入边界，不进入内容结论', (cover.missingPlatforms || []).length ? 'warn' : 'ok'],
   ];
   $('#qualityList').innerHTML = qualities.map(([label, value, desc, type]) => `<div class="quality-row ${type === 'warn' ? 'warn' : ''}"><div><b>${escapeHtml(value)}</b><small>${escapeHtml(label)} · ${escapeHtml(desc)}</small></div><span>${type === 'warn' ? '需处理' : '正常'}</span></div>`).join('');
 }
 
 function renderDecision() {
   const works = metricWorks();
-  const summary = state.payload?.summary || {};
-  const continued = works.filter((work) => work.analysis?.stage === '可继续' || (work.views || 0) > 1000).length;
-  const waiting = summary.waitingMetrics || 0;
-  const decisions = [
-    {
-      id: 'red-response', tag: 'RED / 01', tone: 'red',
-      title: summary.failed ? `今天先盯住 ${fmt(summary.failed)} 条失败任务` : '今天先做一次失败链路复查',
-      situation: summary.failed ? '报警：发布链路出现明确失败，不能把失败记录当成有效曝光。' : '当前没有新的失败信号，保持一次链路复查。',
-      action: '建议：今天亲自回查失败原因，并重点关注对应平台与账号状态。',
-      evidence: `数据支撑：${fmt(summary.failed)} 条失败记录`,
-      risk: summary.failed ? '风险：继续放着不管，会让后续判断建立在不完整的发布结果上。' : '风险：低；先确认没有漏掉异常。',
-      certainty: summary.failed ? '优先级：高' : '优先级：例行',
-    },
-    {
-      id: 'signal-experiment', tag: 'SIGNAL / 02', tone: 'cyan',
-      title: continued ? `把 ${fmt(continued)} 条高信号内容做连续验证` : '先积累一批可比较样本',
-      situation: '报警：单条内容有信号，不代表业务线已经稳定赢下。',
-      action: continued ? '建议：今天安排同主题、同结构的连续实验，验证结果能不能重复出现。' : '建议：先补充可比较样本，再扩大结构改动。',
-      evidence: `数据支撑：${fmt(continued)} 条内容已有较强播放或分析信号`,
-      risk: '风险：中；只做单条复刻，可能把偶然结果误判成稳定方法。',
-      certainty: continued ? '确定性：中高' : '确定性：待积累',
-    },
-    {
-      id: 'data-repair', tag: 'YELLOW / 03', tone: 'amber',
-      title: waiting ? `先补齐 ${fmt(waiting)} 条指标回传，再扩大判断` : '维持指标回传检查，不急着改方向',
-      situation: waiting ? '黄灯：已有发布记录，但平台没有返回完整传播指标。' : '当前指标回传正常，继续观察后续快照。',
-      action: waiting ? '建议：先修复数据回传，暂不把空值当成 0，也不直接判定内容无效。' : '建议：维持当前回传检查，让后续判断继续有证据。',
-      evidence: `数据支撑：${fmt(waiting)} 条作品处于待回传状态`,
-      risk: '风险：高；在证据不完整时扩大战术，容易把数据缺口误当成业务结论。',
-      certainty: waiting ? '边界：必须先补证据' : '边界：继续监控',
-    },
-  ];
+  const decisions = improvementRecommendations();
   let preferences = {};
   try { preferences = JSON.parse(localStorage.getItem('yanru-cockpit-decisions') || '{}'); } catch { preferences = {}; }
   const accepted = decisions.filter((decision) => preferences[decision.id] === 'accept').length;
@@ -175,16 +171,7 @@ function renderDecision() {
   $('#decisionCounts').innerHTML = `<div><b>${fmt(decisions.length - accepted - rejected)}</b><small>待判断</small></div><div><b>${fmt(accepted)}</b><small>已判行</small></div><div><b>${fmt(rejected)}</b><small>已判不行</small></div>`;
   $('#decisionList').innerHTML = decisions.map((decision) => { const choice = preferences[decision.id]; return `<article class="decision-row decision-${decision.tone} ${choice ? `chosen-${choice}` : ''}" data-decision-id="${decision.id}"><div class="decision-tag"><span>${escapeHtml(decision.tag)}</span><b>${choice ? (choice === 'accept' ? '已判行' : '已判不行') : '待判断'}</b></div><div class="decision-copy"><strong>${escapeHtml(decision.title)}</strong><small>${escapeHtml(decision.situation)}</small><p>${escapeHtml(decision.action)}</p><div class="decision-facts"><span>${escapeHtml(decision.evidence)}</span><span>${escapeHtml(decision.risk)}</span></div></div><div class="decision-actions"><em>${choice ? (choice === 'accept' ? '已记录你的采纳偏好' : '已记录你的拒绝偏好') : escapeHtml(decision.certainty)}</em><button type="button" data-decision-choice="accept" data-decision-id="${decision.id}">行</button><button type="button" data-decision-choice="reject" data-decision-id="${decision.id}">不行</button></div></article>`; }).join('');
   const top = [...works].sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 6);
-  $('#evidenceGrid').innerHTML = `<article class="evidence-card evidence-summary"><div><small>DECISION MODEL</small><small>${fmt(works.length)} 条可引用样本</small></div><div><h3>AI 会按你的“行 / 不行”调整后续建议。</h3><p>当前只保存在本机浏览器，不会假装已经学习到外部业务，也不会自动给员工下发命令。</p></div><div class="evidence-stats">本轮偏好记录：行 ${fmt(accepted)} · 不行 ${fmt(rejected)}</div></article>${top.map((work, index) => `<article class="evidence-card"><div><small>0${index + 1} · ${escapeHtml(platformLabel(work.platform))}</small><small>${fmt(work.views)} views</small></div><div><h3>${escapeHtml(titleOf(work))}</h3><p>${escapeHtml(work.analysis?.action || '保留为后续复盘样本。')}</p></div><div class="evidence-stats">互动 ${fmt(work.interactions)} · 互动率 ${pct(work.interactionRate)}</div></article>`).join('')}`;
-}
-
-function renderStrategicProgress() {
-  const missions = [
-    ['01', 'CORE SYSTEM', '优化 AI 大脑，就是我的神器系统', '持续优化', '收拢数据、决策、执行，继续打磨成一套真正能用的工作流。', '进度数据待接入', 'cyan'],
-    ['02', 'PERSONAL IP', '打造自己的个人 IP', '每日执行', '每天发 1 条图、1 个视频，把个人表达变成稳定的内容生产线。', '日更目标：1 图 / 1 视频', 'green'],
-    ['03', 'PARTNER PLAN', '优化课程 PPT，打造 10 个行业 AI 合伙人计划', '专项推进', '先把课程表达、行业模板和合伙人计划骨架打通。', '目标：10 个行业', 'amber'],
-  ];
-  $('#strategicProgress').innerHTML = missions.map(([num, kicker, title, status, next, progress, tone]) => `<article class="mission-card mission-${tone}"><div class="mission-top"><span>${num} · ${kicker}</span><b>${status}</b></div><h3>${escapeHtml(title)}</h3><p>${escapeHtml(next)}</p><div class="mission-track" aria-label="${escapeHtml(progress)}"><i></i><i></i><i></i><i></i></div><div class="mission-bottom"><small>${escapeHtml(progress)}</small><em>当前推进节点</em></div></article>`).join('');
+  $('#evidenceGrid').innerHTML = `<article class="evidence-card evidence-summary"><div><small>DECISION MODEL</small><small>${fmt(works.length)} 条可引用样本</small></div><div><h3>AI 会按你的“行 / 不行”调整后续建议。</h3><p>只记录你的内容判断，不把无关回传写进决策输入。</p></div><div class="evidence-stats">本轮偏好记录：行 ${fmt(accepted)} · 不行 ${fmt(rejected)}</div></article>${top.map((work, index) => `<article class="evidence-card"><div><small>0${index + 1} · ${escapeHtml(platformLabel(work.platform))}</small><small>${fmt(work.views)} views</small></div><div><h3>${escapeHtml(titleOf(work))}</h3><p>${escapeHtml(work.analysis?.action || '保留为后续复盘样本。')}</p></div><div class="evidence-stats">互动 ${fmt(work.interactions)} · 互动率 ${pct(work.interactionRate)}</div></article>`).join('')}`;
 }
 
 function renderArticleCard(work, label, tone) {
@@ -198,7 +185,7 @@ function renderArticlePerformance() {
   const { rows, good, weak } = articleGroups();
   const system = state.overview?.articleSystem;
   const status = $('#articleSystemStatus');
-  status.textContent = state.targetConnected ? `已接通 · ${fmt(system?.drafts?.length || 0)} 篇系统文章` : '目标系统未接入 · 当前为平台快照';
+  status.textContent = state.targetConnected ? `已接通 · ${fmt(system?.drafts?.length || 0)} 篇内容` : '平台快照 · 只显示真实指标';
   if (!rows.length) {
     $('#articlePerformance').innerHTML = '<div class="article-empty"><strong>暂时没有可判定的文章效果样本</strong><small>缺少有效回传时，不把空值当成 0，也不强行给文章下好坏结论。</small></div>';
     return;
@@ -208,41 +195,32 @@ function renderArticlePerformance() {
 
 function renderDailyActions() {
   const { good, weak } = articleGroups();
-  const summary = state.payload?.summary || {};
   const feedbackValues = Object.values(state.feedback);
   const up = feedbackValues.filter((item) => item.rating === 'up').length;
   const down = feedbackValues.filter((item) => item.rating === 'down').length;
   const learning = state.overview?.articleSystem?.learning;
-  const actions = [
-    weak.length ? ['01', `复盘 ${fmt(weak.length)} 篇效果弱文章`, '先看开头、主题和证据断点，不急着批量复制。', '今天'] : ['01', '给关键文章做一次好 / 不好评价', '你的评价越明确，下一轮建议越能贴近你的判断。', '今天'],
-    good.length ? ['02', `沿用 ${fmt(good.length)} 篇高信号文章的结构`, '只复用主题、开头和表达节奏，不把单篇结果当成保证。', '下一轮'] : ['02', '保持对照实验', '先积累能比较的文章样本，再决定扩大或收敛。', '下一轮'],
-    summary.waitingMetrics ? ['03', `补齐 ${fmt(summary.waitingMetrics)} 条效果回传`, '没有完整指标的文章先不判好坏，避免把数据缺口当结论。', '数据中心'] : ['03', `按你的评价继续迭代`, learning?.instruction || (down > up ? '减少相似表达，先做复盘。' : '放大被认可的结构，继续小步验证。'), `👍 ${fmt(up)} · 👎 ${fmt(down)}`],
-  ];
+  const recommendations = improvementRecommendations();
+  const actions = recommendations.map((item, index) => [String(index + 1).padStart(2, '0'), item.title, item.action, index === 0 ? '今天' : '下一轮']);
+  if (weak.length) actions[0] = ['01', `复盘 ${fmt(weak.length)} 篇效果弱内容`, '先看开头、主题和证据断点，不急着批量复制。', '今天'];
+  if (good.length && actions.length < 3) actions.push(['03', `沿用 ${fmt(good.length)} 篇高信号内容的结构`, '只复用主题、开头和表达节奏，再做连续验证。', '下一轮']);
+  if (actions.length < 3) actions.push(['03', '按你的评价继续迭代', learning?.instruction || (down > up ? '减少相似表达，先做复盘。' : `放大被认可的结构，继续小步验证。👍 ${fmt(up)} · 👎 ${fmt(down)}`), '下一轮']);
   $('#dailyActions').innerHTML = actions.map(([num, title, desc, tag]) => `<article class="daily-action"><span>${num}</span><div><strong>${escapeHtml(title)}</strong><small>${escapeHtml(desc)}</small></div><b>${escapeHtml(tag)}</b></article>`).join('');
 }
 
 function renderExecution() {
-  const { summary = {}, platforms = [] } = state.payload || {};
-  const rate = summary.works ? (summary.published || 0) / summary.works : 0;
+  const { summary = {} } = state.payload || {};
+  const platforms = socialPlatformRows();
+  const rate = summary.works ? (summary.withMetrics || 0) / summary.works : 0;
   $('#executionRate').textContent = pct(rate);
-  $('#executionMeta').innerHTML = `<div><b>${fmt(summary.published)}</b><small>已成功</small></div><div><b>${fmt(summary.failed)}</b><small>需排查</small></div><div><b>${fmt(summary.waitingMetrics)}</b><small>待回传</small></div>`;
-  const actions = [
-    ["01", summary.failed ? `军令一：核对 ${fmt(summary.failed)} 条失败任务` : '军令一：复核最新发布任务', summary.failed ? '先看平台和账号，不做重复提交。当前未接员工系统，不会自动传话。' : '保持发布链路的状态回查。', summary.failed ? '优先' : '例行'],
-    ["02", summary.waitingMetrics ? `军令二：跟进 ${fmt(summary.waitingMetrics)} 条指标回传` : '军令二：确认下一批指标同步', '把发布成功和效果数据分开看，避免误判。', '今天'],
-    ["03", '军令三：把高信号作品加入下一轮计划', '只复制主题与结构假设，不复制未经验证的结果承诺。', '下一轮'],
-  ];
+  const recommendations = improvementRecommendations();
+  $('#executionMeta').innerHTML = `<div><b>${fmt(platforms.length)}</b><small>有真实状态的平台</small></div><div><b>${fmt(summary.withMetrics)}</b><small>有指标作品</small></div><div><b>${fmt(summary.interactions)}</b><small>已返回互动</small></div>`;
+  const actions = recommendations.map((item, index) => [String(index + 1).padStart(2, '0'), item.title, item.action, index === 0 ? '今天' : '下一轮']);
   $('#executionList').innerHTML = actions.map(([num, title, desc, tag]) => `<div class="execution-row"><span>${num}</span><div><strong>${escapeHtml(title)}</strong><small>${escapeHtml(desc)}</small></div><em>${escapeHtml(tag)}</em></div>`).join('');
-  const operationCards = [
-    ['员工接收', '未接入', '需要员工日报或桌面代理，才能确认是否收到军令'],
-    ['能力匹配', '未接入', '需要岗位能力、手上活和真实饱和度'],
-    ['任务回执', fmt(summary.published), '当前只回收到内容平台的发布结果'],
-    ['夜间复扫', '待配置', '黑灯模式尚未接入员工电脑扫描'],
-    ['业务线', platforms.length ? `${platforms.length} 个` : '—', '当前以内容平台作为第一条经营数据线'],
-  ];
+  const operationCards = platforms.slice(0, 5).map((platform) => { const health = platformHealth(platform); return [platformLabel(platform.platform), health.label, `${fmt(platform.metrics)} 条作品 · ${fmt(platform.views)} 播放 / 阅读`]; });
   $('#opsGrid').innerHTML = operationCards.map(([label, value, desc]) => `<article class="ops-card"><div><strong>${escapeHtml(label)}</strong><small>${value === '未接入' || value === '待配置' ? '边界' : '已接入'}</small></div><b>${escapeHtml(value)}</b><p>${escapeHtml(desc)}</p></article>`).join('');
 }
 
-function renderAll() { setDataNote(); renderBrief(); renderStrategicProgress(); renderArticlePerformance(); renderDailyActions(); renderHologram(); renderDecision(); renderExecution(); }
+function renderAll() { setDataNote(); renderBrief(); renderArticlePerformance(); renderDailyActions(); renderHologram(); renderDecision(); renderExecution(); }
 
 async function fetchJson(url) {
   const response = await fetch(`${url}${url.includes('?') ? '&' : '?'}_=${Date.now()}`, { cache: 'no-store' });
@@ -253,7 +231,7 @@ async function fetchJson(url) {
 async function refreshData(showMessage = false) {
   const button = $('#refreshButton');
   button.disabled = true;
-  setConnection('', '正在刷新数据中心', '读取真实回传快照');
+  setConnection('', '正在刷新社媒数据', '读取最近真实平台状态');
   try {
     const canQueryApi = !location.hostname.endsWith('github.io') && location.port !== '8787';
     const [payloadResult, overviewResult] = await Promise.allSettled([
@@ -266,14 +244,14 @@ async function refreshData(showMessage = false) {
     state.targetConnected = Boolean(state.overview?.ok && state.overview?.articleSystem?.connected);
     hydrateFeedback();
     if (state.targetConnected) {
-      setConnection('online', '目标系统已接通', `文章系统 + ${state.payload.coverage?.connectedPlatforms || 0} 个平台 · 真实回传已确认`);
+      setConnection('online', '社媒数据已接通', `${state.payload.coverage?.connectedPlatforms || 0} 个平台 · 真实回传已确认`);
     } else {
-      setConnection('', '文章系统未接入', `当前只读取 ${state.payload.coverage?.connectedPlatforms || 0} 个平台的效果快照`);
+      setConnection('', '社媒快照模式', `当前读取 ${state.payload.coverage?.connectedPlatforms || 0} 个平台的效果快照`);
     }
     renderAll();
     if (showMessage) showToast(`已刷新 ${fmt(state.payload.summary?.works)} 条真实记录`);
   } catch (error) {
-    setConnection('error', '数据中心读取失败', error.message);
+    setConnection('error', '社媒数据读取失败', error.message);
     showToast(`读取失败：${error.message}`);
   } finally { button.disabled = false; }
 }
@@ -282,7 +260,7 @@ function switchPanel(panel) {
   state.activePanel = panel;
   $$('.cockpit-nav button').forEach((button) => button.classList.toggle('active', button.dataset.panel === panel));
   $$('.cockpit-panel').forEach((view) => view.classList.toggle('active', view.dataset.panelView === panel));
-  const copy = { brief: ['报 · 今日战报', '昨夜黑灯扫描结束，今天只看公司发生了什么、哪里赢了、哪里掉链子。'], hologram: ['警 · 风险警报', '红灯和黄灯自动浮上来，正常参数先收起来。'], decision: ['判 · AI 判令', 'AI 给出带证据的方案，老板只判断行不行。'], execution: ['令 · 军令执行', '判完以后拆成任务，确认谁收到、谁开始、谁完成。'] }[panel];
+  const copy = { brief: ['报 · 今日社媒简报', '只看最近真实社媒运营状态，以及今天最值得做的改进。'], hologram: ['警 · 运营异常', '只把需要处理的平台状态浮上来。'], decision: ['判 · 改进建议', 'AI 给出带真实数据的方案，你只判断行不行。'], execution: ['令 · 今日执行', '把改进建议排成今天可以直接执行的三件事。'] }[panel];
   $('#pageTitle').textContent = copy[0]; $('#pageSubtitle').textContent = copy[1];
 }
 
